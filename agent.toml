@@ -1,0 +1,45 @@
+schema_version = 1
+
+[agent]
+framework = "openai"
+server = "agentbricks"
+
+[memory_store]
+name = "datanic-memory"
+
+[session_store]
+name = "datanic-sessions"
+
+[tracing]
+experiment_name = "/Shared/agentbricks_traces/datanic-prod"
+
+[auth.user]
+required = true
+additional_api_scopes = ["sql", "serving.serving-endpoints"]
+
+[[tools]]
+id = "get_node_telemetry"
+auth = "app"
+source = { kind = "uc_function", function = "datanic.tools.get_node_telemetry" }
+
+[[tools]]
+id = "lookup_recent_incidents"
+auth = "app"
+source = { kind = "uc_function", function = "datanic.tools.lookup_recent_incidents" }
+
+[[tools]]
+id = "create_escalation_ticket"
+auth = "app"
+source = { kind = "uc_function", function = "datanic.tools.create_escalation_ticket" }
+
+[experimental.model_services.supervisor]
+name = "datanic.models.supervisor"
+default = "system.ai.databricks-claude-sonnet-4-5"
+
+[experimental.model_services.docs]
+name = "datanic.models.docs"
+default = "system.ai.databricks-claude-sonnet-4-5"
+
+[experimental.model_services.ops]
+name = "datanic.models.ops"
+default = "system.ai.databricks-claude-sonnet-4-5"

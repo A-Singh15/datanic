@@ -1,0 +1,10 @@
+command:
+  - python
+  - src/03_datanic_agents.py
+env:
+  - name: DATANIC_MODEL
+    value: system.ai.databricks-claude-sonnet-4-5
+  - name: DATANIC_CATALOG
+    value: datanic
+  - name: DATANIC_SCHEMA
+    value: core
