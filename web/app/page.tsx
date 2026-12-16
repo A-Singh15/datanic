@@ -4,8 +4,7 @@ import { FormEvent, ReactNode, useMemo, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
 type View = "command" | "runbooks" | "incidents" | "traces" | "challenges";
-type Experience = "portfolio" | "demo";
-type ProjectTab = "home" | "paper" | "implementation";
+type ProjectTab = "home" | "paper" | "implementation" | "demo";
 type IconName = "grid" | "book" | "pulse" | "trace" | "challenge" | "demo" | "send";
 
 const metrics = [["Fleet health", "94.8%", "+1.2% / 24h"], ["Open incidents", "04", "1 needs review"], ["P95 agent latency", "2.4s", "−380ms"], ["Grounded answers", "98.1%", "+0.7% / 7d"]];
@@ -26,6 +25,10 @@ const challenges = [
   { code: "02", title: "Join live state with written procedure", issue: "Telemetry alone cannot explain the approved next action.", response: "Supervisor synthesis across a docs specialist and an ops specialist.", scenario: "node-saturation" },
   { code: "03", title: "Keep actions governed", issue: "Escalations must respect user permissions, PII policy, and spend limits.", response: "Unity Catalog functions, OBO execution, guardrails, and typed payload checks.", scenario: "pii-containment" },
   { code: "04", title: "Prove what every agent did", issue: "Multi-agent failures are difficult to diagnose without a shared trace.", response: "Hierarchical MLflow spans for routing, retrieval, tools, and model calls.", scenario: "prompt-injection" },
+  { code: "05", title: "Fail safely when tools time out", issue: "A missing telemetry response must never become invented live state.", response: "Bounded MCP calls, failed tool spans, safe degradation, and explicit retry guidance.", scenario: "mcp-timeout" },
+  { code: "06", title: "Recover from model rate limits", issue: "Primary model 429s can interrupt an active investigation.", response: "Unity Gateway fallback routing with compatible models, budgets, and routing evidence.", scenario: "gateway-rate-limit" },
+  { code: "07", title: "Reject uncitable remediation", issue: "Relevant text without section and page metadata is not adequate operational evidence.", response: "Citation-contract verification blocks unsupported technical claims.", scenario: "citation-gap" },
+  { code: "08", title: "Preserve least privilege", issue: "An app identity must not override a denied end-user action.", response: "OBO authorization failures stop execution and remain visible in the trace.", scenario: "permission-denied" },
 ];
 
 function Icon({ name }: { name: IconName }) {
@@ -48,7 +51,6 @@ function PageHeader({ eyebrow, title, copy, action }: { eyebrow: string; title: 
 export default function Home() {
   const sessionId = useMemo(() => crypto.randomUUID(), []);
   const streamlitUrl = process.env.NEXT_PUBLIC_STREAMLIT_URL || "http://127.0.0.1:8501";
-  const [experience, setExperience] = useState<Experience>("portfolio");
   const [projectTab, setProjectTab] = useState<ProjectTab>("home");
   const [view, setView] = useState<View>("command");
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", content: "I’m online. Ask me to investigate a node, trace an error code, or prepare an escalation." }]);
@@ -70,17 +72,16 @@ export default function Home() {
   }
   function onSubmit(event: FormEvent) { event.preventDefault(); void submit(input); }
   function openDemo() {
-    setExperience("demo");
+    setProjectTab("demo");
     setView("command");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }
   function openPortfolio(tab: ProjectTab = "home") {
     setProjectTab(tab);
-    setExperience("portfolio");
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }
   const nav: { id: View; label: string; count: string; icon: IconName }[] = [
-    { id: "command", label: "Command center", count: "01", icon: "grid" }, { id: "runbooks", label: "Runbooks", count: "03", icon: "book" }, { id: "incidents", label: "Incidents", count: "04", icon: "pulse" }, { id: "traces", label: "Traces", count: "LIVE", icon: "trace" }, { id: "challenges", label: "Challenges", count: "04", icon: "challenge" },
+    { id: "command", label: "Command center", count: "01", icon: "grid" }, { id: "runbooks", label: "Runbooks", count: "03", icon: "book" }, { id: "incidents", label: "Incidents", count: "04", icon: "pulse" }, { id: "traces", label: "Traces", count: "LIVE", icon: "trace" }, { id: "challenges", label: "Challenges", count: "08", icon: "challenge" },
   ];
 
   function CommandCenter() { return <>
@@ -111,12 +112,12 @@ export default function Home() {
       <div className="aurora-glow glow-one"/><div className="aurora-glow glow-two"/><div className="aurora-glow glow-three"/>
       <div className="aurora-particles" aria-hidden>{particleStyles.map((style, index) => <i key={index} style={style}/>)}</div>
       <header className="aurora-nav">
-        <button className="aurora-back" onClick={() => setProjectTab("home")}>← Back to Portfolio</button>
+        <a className="aurora-back" href="https://aarons.vercel.app/">← Back to Portfolio</a>
         <nav aria-label="Datanic project navigation">
           <button className={projectTab === "home" ? "active" : ""} onClick={() => setProjectTab("home")}>Home</button>
           <button className={projectTab === "paper" ? "active" : ""} onClick={() => setProjectTab("paper")}>Paper</button>
           <button className={projectTab === "implementation" ? "active" : ""} onClick={() => setProjectTab("implementation")}>Implementation</button>
-          <button onClick={openDemo}>Demo</button>
+          <button className={projectTab === "demo" ? "active" : ""} onClick={openDemo}>Demo</button>
         </nav>
       </header>
 
@@ -135,11 +136,10 @@ export default function Home() {
         <div className="aurora-links"><button onClick={() => setProjectTab("paper")}>Project Paper</button><i>•</i><button onClick={() => setProjectTab("implementation")}>Implementation</button><i>•</i><button onClick={openDemo}>Live Demo</button></div>
       </section>}
 
-      {projectTab === "paper" && <section className="aurora-panel">
-        <p className="aurora-eyebrow">PROJECT PAPER</p><h1>Datanic: Governed Multi-Agent Operations on the Lakehouse</h1>
-        <p className="aurora-abstract">Datanic explores how specialist agents can combine long-form operational knowledge with live governed telemetry while preserving evidence, least-privilege execution, and an inspectable decision path.</p>
-        <div className="paper-grid"><article><small>Research question</small><h3>Can autonomous operations remain explainable?</h3><p>The system requires exact document, section, and page citations for technical claims and binds every handoff, retrieval, model call, and tool action into a shared trace.</p></article><article><small>Evaluation</small><h3>Quality beyond fluent answers</h3><p>MLflow judges measure relevance, safety, groundedness, correctness, tool efficiency, routing accuracy, and escalation-schema compliance.</p></article><article><small>Governance</small><h3>Actions inherit user authority</h3><p>Unity Catalog functions, managed MCP servers, OBO permissions, PII guardrails, rate limits, and budgets constrain what each specialist can do.</p></article></div>
-        <button className="panel-action" onClick={() => setProjectTab("implementation")}>Continue to Implementation →</button>
+      {projectTab === "paper" && <section className="aurora-paper-panel" onContextMenu={(event) => event.preventDefault()}>
+        <div className="paper-pages" aria-label="Datanic research paper">
+          {[1, 2, 3, 4].map((page) => <img key={page} src={`/papers/datanic-paper-${page}.png`} alt={`Datanic research paper page ${page}`} draggable={false}/>) }
+        </div>
       </section>}
 
       {projectTab === "implementation" && <section className="aurora-panel">
@@ -148,11 +148,28 @@ export default function Home() {
         <div className="aurora-actions compact"><button className="aurora-primary" onClick={openDemo}>Launch Datanic Demo</button><a className="aurora-secondary" href={`${streamlitUrl}/?view=demo`} target="_blank" rel="noreferrer">Open Streamlit Lab</a></div>
       </section>}
 
+      {projectTab === "demo" && <section className="aurora-demo-shell">
+        <aside className="aurora-demo-sidebar">
+          <div className="brand"><div className="brand-mark"><span/><span/><span/></div><div><strong>Datanic</strong><span>Reliability copilot</span></div></div>
+          <button className="portfolio-back" onClick={() => openPortfolio("home")}>← Project overview</button>
+          <p className="nav-group">Demo workspace</p>
+          <nav aria-label="Workspace">{nav.map((item) => <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} onClick={() => setView(item.id)}><Icon name={item.icon}/><span>{item.label}</span><small>{item.count}</small></button>)}</nav>
+          <p className="nav-group demo-group">Interactive</p>
+          <a className="nav-item demo-link" href={`${streamlitUrl}/?view=demo`} target="_blank" rel="noreferrer"><Icon name="demo"/><span>Streamlit Demo Lab</span><small>↗</small></a>
+          <div className="sidebar-spacer"/>
+          <div className="identity"><span className="avatar">AS</span><div><strong>Operations workspace</strong><span>OBO permissions active</span></div></div>
+        </aside>
+        <section className="aurora-demo-canvas">
+          <header className="topbar"><span>Datanic / Demo</span><b>/</b><strong>Operations workspace</strong><div className="status compact"><i/> connected</div></header>
+          <header className="mobile-header"><button className="mobile-project-link" onClick={() => openPortfolio("home")} aria-label="Back to project overview">←</button><div className="brand-mark small"><span/><span/><span/></div><strong>Datanic demo</strong><select aria-label="Choose view" value={view} onChange={(event) => setView(event.target.value as View)}>{nav.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></header>
+          <div className="view-content">{views[view]}</div>
+        </section>
+      </section>}
+
       <footer className="aurora-footer">© 2026 Datanic. All rights reserved.</footer>
     </main>;
   }
 
   const views: Record<View, ReactNode> = { command: <CommandCenter/>, runbooks: <Runbooks/>, incidents: <Incidents/>, traces: <Traces/>, challenges: <Challenges/> };
-  if (experience === "portfolio") return <PortfolioHome/>;
-  return <><header className="demo-project-tabs"><button onClick={() => openPortfolio("home")}><span>← Portfolio project</span><strong>Datanic</strong></button><nav aria-label="Datanic project sections"><button onClick={() => openPortfolio("home")}>Home</button><button onClick={() => openPortfolio("paper")}>Paper</button><button onClick={() => openPortfolio("implementation")}>Implementation</button><button className="active">Demo</button></nav></header><main className="app-shell project-demo-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><span/><span/><span/></div><div><strong>Datanic</strong><span>Reliability copilot</span></div></div><button className="portfolio-back" onClick={() => openPortfolio("home")}>← Project overview</button><p className="nav-group">Demo workspace</p><nav aria-label="Workspace">{nav.map((item) => <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} onClick={() => setView(item.id)}><Icon name={item.icon}/><span>{item.label}</span><small>{item.count}</small></button>)}</nav><p className="nav-group demo-group">Interactive</p><a className="nav-item demo-link" href={`${streamlitUrl}/?view=demo`} target="_blank" rel="noreferrer"><Icon name="demo"/><span>Streamlit Demo Lab</span><small>↗</small></a><div className="sidebar-spacer"/><div className="identity"><span className="avatar">AS</span><div><strong>Operations workspace</strong><span>OBO permissions active</span></div></div></aside><section className="canvas"><header className="topbar"><span>Project / Demo</span><b>/</b><strong>Datanic Operations</strong><div className="status compact"><i/> connected</div></header><header className="mobile-header"><div className="brand-mark small"><span/><span/><span/></div><strong>Datanic demo</strong><select aria-label="Choose view" value={view} onChange={(event) => setView(event.target.value as View)}>{nav.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></header><div className="view-content">{views[view]}</div></section></main></>;
+  return <PortfolioHome/>;
 }
