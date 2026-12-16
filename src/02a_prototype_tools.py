@@ -38,9 +38,12 @@ class EscalationTicket(BaseModel):
     status: str = "OPEN"
 
 
-@function_tool
-def classify_incident_severity(error_rate: float, unavailable_nodes: int, data_loss: bool) -> str:
-    """Classify an incident from impact signals and return validated JSON."""
+def classify_incident_severity_core(
+    error_rate: float,
+    unavailable_nodes: int,
+    data_loss: bool,
+) -> str:
+    """Classify impact signals without depending on an agent SDK wrapper."""
     if data_loss or unavailable_nodes >= 5 or error_rate >= 0.25:
         severity = "SEV-1"
     elif unavailable_nodes >= 2 or error_rate >= 0.10:
@@ -58,6 +61,12 @@ def classify_incident_severity(error_rate: float, unavailable_nodes: int, data_l
         requires_escalation=severity in {"SEV-1", "SEV-2"},
     )
     return result.model_dump_json()
+
+
+@function_tool
+def classify_incident_severity(error_rate: float, unavailable_nodes: int, data_loss: bool) -> str:
+    """Classify an incident from impact signals and return validated JSON."""
+    return classify_incident_severity_core(error_rate, unavailable_nodes, data_loss)
 
 
 @function_tool

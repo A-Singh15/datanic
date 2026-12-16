@@ -125,5 +125,5 @@ def test_empty_request_is_blocked_without_a_route() -> None:
 
 
 def test_local_severity_prototype_is_deterministic() -> None:
-    raw = prototypes.classify_incident_severity(0.3, 0, False)
+    raw = prototypes.classify_incident_severity_core(0.3, 0, False)
     assert '"severity":"SEV-1"' in raw
