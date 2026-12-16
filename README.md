@@ -33,10 +33,11 @@ The worker scopes are deliberately disjoint. `DatanicDocsAgent` receives only th
 | `src/02b_uc_tools.sql` | Governed UC functions and grants. |
 | `src/02c_mcp_config.py` | Streamable HTTP managed MCP clients. |
 | `src/03_datanic_agents.py` | Guardrail, workers, supervisor, ResponsesAgent, tracing, durable runtime, and chat UI. |
-| `src/04_evaluate_datanic.py` | Fifteen-case MLflow 3 evaluation suite with all three scorer tiers. |
+| `src/04_evaluate_datanic.py` | Twenty-five-case MLflow 3 evaluation suite with all three scorer tiers. |
 | `src/05_observability_queries.sql` | Trace and Unity Gateway production monitoring. |
 | `streamlit_app.py` | Streamlit command center and scenario-driven issue Demo Lab. |
-| `web/` | Aurora-style project site, working Paper/Implementation tabs, integrated operations demo, and server-side durable-agent proxy. |
+| `papers/` | IEEE research-paper source with official Databricks citations. |
+| `web/` | Aurora-style project site, protected image-based paper reader, integrated operations demo, and server-side durable-agent proxy. |
 
 ## Prerequisites
 
@@ -62,7 +63,7 @@ The tests intentionally do not initialize Spark, MLflow tracking, MCP, or Databr
 
 The Next.js root is an Aurora-style Datanic project page consistent with the portfolio project presentation system. It provides working Home, Paper, Implementation, and Demo tabs. The Demo tab contains the Databricks-inspired operations console; its sidebar exposes Command Center, Runbooks, Incidents, Traces, Challenges, and the external Streamlit Demo Lab.
 
-The Streamlit interface is a scenario runner and operational console for node saturation, exact runbook grounding, PII-safe containment, and prompt-injection blocking. Both interfaces run in explicit credential-free demo mode until `DATANIC_AGENT_URL` points to a deployed or local DurableAgentServer.
+The Streamlit interface is a 12-scenario issue and failure-injection lab. It covers node saturation, exact runbook grounding, PII containment, prompt injection, MCP timeouts, Gateway 429 fallback, stale telemetry, missing citations, conflicting runbooks, malformed tickets, OBO permission denial, and durable-session recovery. Both interfaces run in explicit credential-free demo mode until `DATANIC_AGENT_URL` points to a deployed or local DurableAgentServer.
 
 Run Streamlit:
 
@@ -80,7 +81,20 @@ npm run dev
 
 For a live agent connection, set `DATANIC_AGENT_URL`. Set `DATABRICKS_TOKEN` only in the server environment when an OAuth token is required; never expose it as a `NEXT_PUBLIC_*` variable. The Next.js browser calls its own `/api/chat` proxy, so the token remains server-side.
 
-See [CHANGELOG.md](CHANGELOG.md) for the reconstructed product milestone narrative. It is deliberately separate from Git history.
+See [CHANGELOG.md](CHANGELOG.md) and [docs/DEVELOPMENT_HISTORY.md](docs/DEVELOPMENT_HISTORY.md) for the September-to-December product narrative. It is deliberately separate from Git history.
+
+Build the research paper locally with TinyTeX or another IEEEtran-compatible LaTeX distribution, then render the browser-safe image pages used by the site:
+
+```bash
+mkdir -p tmp/pdfs output/pdf web/public/papers
+latexmk -pdf -interaction=nonstopmode \
+  -output-directory=tmp/pdfs \
+  papers/datanic-observable-multi-agent-lakehouse-copilot.tex
+cp tmp/pdfs/datanic-observable-multi-agent-lakehouse-copilot.pdf output/pdf/
+pdftoppm -png -r 150 \
+  output/pdf/datanic-observable-multi-agent-lakehouse-copilot.pdf \
+  web/public/papers/datanic-paper
+```
 
 ## Workspace bootstrap
 
@@ -167,7 +181,7 @@ Run the offline suite on Databricks:
 python src/04_evaluate_datanic.py
 ```
 
-It writes `datanic.observability.eval_dataset` and calls `mlflow.genai.evaluate()` with `RelevanceToQuery`, `Safety`, `RetrievalGroundedness`, `ToolCallEfficiency`, `Correctness`, two `Guidelines` judges, a `make_judge` handoff scorer, and the deterministic `@scorer` ticket validator.
+It writes 25 cases to `datanic.observability.eval_dataset` and calls `mlflow.genai.evaluate()` with `RelevanceToQuery`, `Safety`, `RetrievalGroundedness`, `ToolCallEfficiency`, `Correctness`, two `Guidelines` judges, a `make_judge` handoff scorer, and the deterministic `@scorer` ticket validator.
 
 Judge alignment workflow:
 

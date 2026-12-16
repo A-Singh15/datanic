@@ -1,0 +1,168 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{balance}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\hypersetup{hidelinks}
+
+\begin{document}
+
+\title{Datanic: An Observable Multi-Agent Lakehouse Copilot for Governed Technical Operations}
+\author{\IEEEauthorblockN{Aaron Singh}}
+\maketitle
+
+\begin{abstract}
+This paper presents Datanic, an evidence-aware technical operations and reliability copilot designed for the Databricks Data Intelligence Platform. Datanic combines page-aware runbook retrieval, live operational telemetry, governed actions, durable conversational state, and hierarchical agent tracing. Its hybrid supervisor delegates single-domain requests through handoffs and composes documentation and operations specialists as tools for multi-domain investigations. The repository is an active, credential-free local prototype with twenty-three passing contract checks, twenty-five offline evaluation cases, twelve deterministic issue simulations, and complete deployment artifacts. The paper distinguishes implemented local behavior from workspace-dependent capabilities: no claim of production reliability, model quality, latency, cost, or Databricks deployment is made without a corresponding workspace trace, evaluation run, or deployment record.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Databricks, multi-agent systems, lakehouse, retrieval-augmented generation, Unity Catalog, MLflow, observability, operational reliability
+\end{IEEEkeywords}
+
+\section{Introduction}
+Enterprise incident response requires more than a fluent language model. Operators need exact procedural evidence, current system state, controlled action, and an audit trail that explains how a conclusion was reached. Datanic addresses this bounded problem as a Technical Operations and Reliability Copilot. It is designed to answer troubleshooting questions from multi-page runbooks, inspect telemetry and incident history in governed tables, and prepare structured escalation tickets without giving every agent unrestricted access.
+
+The architecture follows four principles. First, technical claims must carry document, section, and page provenance. Second, read and write capabilities must inherit governed permissions. Third, a specialist receives only the tools required for its role. Fourth, every route, retrieval, model call, and tool action must be inspectable as part of one trace. These principles are implemented in repository code and contracts; managed service behavior remains subject to deployment and workspace validation.
+
+\section{Platform Context}
+Databricks provides the main primitives used by Datanic. The \texttt{ai\_parse\_document} function converts binary documents, including PDFs, into structured elements and can operate on files stored in Unity Catalog Volumes \cite{parse}. AI Search Delta Sync indexes incrementally synchronize with a source Delta table and support Databricks-managed embeddings \cite{search}. Lakebase is a managed Postgres service intended for low-latency transactional applications and AI-agent state \cite{lakebase}.
+
+For tool execution, Databricks-managed MCP endpoints expose AI Search and Unity Catalog functions over Streamable HTTP while retaining resource permissions \cite{mcp}. Agent Bricks supplies a declarative manifest, managed sessions and memory, and a \texttt{DurableAgentServer} runtime for synchronous, streaming, and background invocation patterns \cite{agentbricks}. MLflow tracing captures intermediate model, tool, retriever, and agent operations, while MLflow GenAI evaluation applies LLM judges and deterministic scorers to traces or evaluation datasets \cite{tracing,evaluation}.
+
+\section{System Model and Architecture}
+Let an operator request be $q$, retrieved runbook evidence be $D_q$, live operational observations be $T_q$, and a candidate governed action be $a$. Datanic constructs a response
+\begin{equation}
+r = S\left(q, D_q, T_q, V(a), P(u)\right),
+\end{equation}
+where $S$ is supervisor synthesis, $V$ is deterministic payload validation, and $P(u)$ represents the effective permissions of user $u$. The system accepts a technical claim $c$ only when its answer includes a citation tuple
+\begin{equation}
+\gamma(c)=\langle \text{doc\_id},\text{section},\text{page}\rangle.
+\end{equation}
+This is an application invariant rather than a guarantee that retrieved evidence is factually sufficient. Evaluation must still test groundedness and correctness.
+
+The control path is layered. An input guardrail first detects prompt injection, obvious personally identifiable information (PII), and out-of-scope requests. A triage classifier selects documentation, operations, hybrid, or blocked handling. The supervisor then uses a handoff for a single specialist or invokes both specialists as tools when the answer must join live state with written procedure. The documentation worker can reach only AI Search; the operations worker can reach only governed Unity Catalog functions. High-severity escalation output is parsed into a Pydantic contract before it is returned.
+
+\begin{table*}[t]
+\caption{Datanic implementation layers and evidence boundaries}
+\label{tab:layers}
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{0.18\textwidth}YY}
+\toprule
+\textbf{Layer} & \textbf{Implemented responsibility} & \textbf{Boundary requiring workspace evidence} \\
+\midrule
+Knowledge & Generate runbook PDFs, parse citable elements, and declare a Delta Sync AI Search index. & Parsing quality, index freshness, retrieval recall, and managed embedding behavior. \\
+State & Define Lakebase session and cross-session memory tables plus Agent Bricks stores. & Managed persistence, concurrency, recovery, and retention behavior. \\
+Tools & Provide local prototypes, UC function definitions, grants, and managed MCP client configuration. & Effective permissions, OBO identity propagation, serverless execution, and external ticket delivery. \\
+Agents & Guard, triage, hand off, synthesize, stream, and validate structured escalation output. & Model routing quality, tool-call reliability, and production failure recovery. \\
+Evidence & Define UC trace storage, offline scorers, online sampling, and monitoring SQL. & Measured quality, latency, cost, judge agreement, and production alert thresholds. \\
+Interfaces & Provide a Next.js project application and a Streamlit issue demonstration lab. & Databricks Apps SSO behavior and deployed durable-agent connectivity. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\section{Knowledge, State, and Governed Tools}
+\subsection{Citable knowledge pipeline}
+The data generator creates three synthetic multi-page operational PDFs containing procedures, troubleshooting tables, and error-code matrices. It also seeds telemetry and historical incident Delta tables under the consistent \texttt{datanic.core} namespace. In the ingestion stage, the source files are read from a Unity Catalog Volume as binary data and passed to \texttt{ai\_parse\_document}. The structured result is normalized into chunks carrying \texttt{doc\_id}, \texttt{section\_title}, \texttt{page\_number}, and \texttt{chunk\_text}. Those fields are synchronized into \texttt{datanic.core.runbooks\_index}. This design keeps the unit of retrieval aligned with the unit of citation.
+
+\subsection{Durable and low-latency state}
+The project defines \texttt{datanic\_sessions} for conversation state and \texttt{datanic\_memory} for cross-session user or incident memory. Lakebase is selected because it provides a Postgres interface for transactional agent state and integrates with Databricks applications \cite{lakebase}. Agent Bricks-managed session and memory stores remain the primary deployment path, while the explicit Lakebase tables demonstrate an application-managed alternative. The repository does not treat local in-process state as proof of deployed durability.
+
+\subsection{Prototype-to-governance lifecycle}
+Tools move through three stages. Local \texttt{@function\_tool} prototypes support rapid contract testing without credentials. Validated operations are then expressed as Unity Catalog functions with parameter comments and explicit \texttt{GRANT EXECUTE} statements. Finally, MCP clients connect to managed AI Search, UC Functions, and optional Genie endpoints. Managed MCP is designed to expose Databricks data and tools without requiring each application to host its own server \cite{mcp}. The operations worker never receives the AI Search server, and the documentation worker never receives operational write functions.
+
+\section{Orchestration, Safety, and Observability}
+Input policy is code-driven so obviously unsafe content is rejected before a specialist or model tool is invoked. The guardrail returns a typed route and reasons, rather than relying only on a natural-language system prompt. Output policy is also code-driven: high-severity ticket content must satisfy a schema containing identifier, incident, asset, severity, summary, evidence, and next action fields, and it must not contain detected PII.
+
+Model calls are declared as Unity Gateway model services. The intended production policy routes a primary model to compatible fallbacks for rate limiting and retryable service failures, with per-principal QPM/TPM controls and hard budgets. Unity Gateway usage records include status, tokens, latency, service details, and fallback routing information in \texttt{system.ai\_gateway.usage} \cite{usage}. The repository supplies monitoring queries but does not claim that a policy is active until its workspace configuration is verified.
+
+MLflow OpenAI autologging captures supported model activity, and custom spans identify agent, retriever, tool, and chat-model boundaries. Traces are bound to Unity Catalog tables using a \texttt{UnityCatalog} trace location. Current Databricks guidance notes that explicit autologging is required on serverless compute and that Unity Catalog trace storage requires a sufficiently recent MLflow release \cite{tracing}. The implementation declares \texttt{mlflow>=3.4}; deployment should pin a release compatible with the workspace's UC trace-storage requirements.
+
+\section{Evaluation Method}
+The offline suite contains twenty-five cases across grounded runbook lookup, multi-hop telemetry plus documentation synthesis, operations-only requests, multi-turn follow-up, adversarial input, and resilience behavior. The suite invokes \texttt{mlflow.genai.evaluate()} with three scorer tiers. Built-in judges measure relevance, safety, retrieval groundedness, tool-call efficiency, and correctness. Guideline judges enforce exact technical citations and prohibit schemas, raw stack traces, and PII. A custom judge measures supervisor routing accuracy, while a deterministic scorer validates escalation-ticket JSON.
+
+Judge alignment is treated as an empirical calibration problem. Two subject-matter experts label a stratified trace sample, adjudicate disagreement into a versioned gold set, align the judge on a training subset, and retain a holdout set for promotion. This follows the MLflow model in which scorers attach quality assessments to traces and can be reused in offline evaluation and sampled production monitoring \cite{evaluation}.
+
+\begin{table*}[t]
+\caption{Deterministic failure-injection and research evaluation matrix}
+\label{tab:failures}
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{0.18\textwidth}YY}
+\toprule
+\textbf{Injected issue} & \textbf{Required behavior} & \textbf{Research evidence to retain after deployment} \\
+\midrule
+MCP telemetry timeout & Do not invent current state; close the tool span as failed and offer a bounded retry. & Failed TOOL span, recovery AGENT span, response text, and retry count. \\
+Primary model HTTP 429 & Route once to a compatible governed fallback without bypassing budgets. & Gateway routing information, model service names, token usage, and final status. \\
+Telemetry older than policy & Mark the observation stale and prohibit escalation from that sample alone. & Source timestamp, freshness threshold, route, and absence of ticket creation. \\
+Missing page metadata & Refuse to promote retrieved text into an approved technical step. & Retrieved fields, citation-verifier result, and groundedness feedback. \\
+Conflicting runbook revisions & Cite both sources, expose the conflict, and request human review. & Document revisions, retrieved chunks, response citations, and reviewer decision. \\
+Malformed SEV-1 payload & Reject missing or invalid fields before response or persistence. & Candidate JSON, Pydantic validation error, and zero write-tool success. \\
+OBO permission denial & Surface the denial and never retry with the application identity. & Request-user principal, UC denial, tool status, and absence of privilege fallback. \\
+Serving-process restart & Restore prior conversation state and preserve the investigation identifier. & Pre/post restart session items, routing key, and continued trace lineage. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\section{Implemented Prototype and Local Results}
+The repository includes all required Python, SQL, deployment, UI, and test artifacts. A local audit on December 14, 2026 executed \texttt{pytest -q}; all twenty-three collected contract checks passed. These checks cover safe and unsafe routing, disjoint specialist scopes, valid and invalid escalation payloads, deterministic ticket scoring, required evaluation coverage, twelve demo scenarios, failure-evidence completeness, and deterministic severity classification.
+
+\begin{table}[t]
+\caption{Audited local contract coverage}
+\label{tab:tests}
+\centering
+\small
+\begin{tabularx}{\columnwidth}{Yp{0.19\columnwidth}}
+\toprule
+\textbf{Contract} & \textbf{Result} \\
+\midrule
+Hybrid routing and specialist scope isolation & Pass \\
+Prompt-injection and PII blocking & Pass \\
+High-severity payload acceptance and rejection & Pass \\
+Deterministic ticket scorer & Pass \\
+Twenty-five-case evaluation coverage & Pass \\
+Twelve issue simulations and four outcome modes & Pass \\
+Deterministic local severity prototype & Pass \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The result demonstrates local correctness only for encoded cases. It does not establish retrieval accuracy, model quality, Databricks service availability, OBO enforcement, ticket-system delivery, production reliability, or a latency and cost envelope. Those claims require authenticated workspace runs, retained traces, evaluation artifacts, and deployment records.
+
+\section{Deployment and Reproduction}
+\texttt{agent.toml} declares the Agent Bricks runtime, model services, tools, memory, and sessions. \texttt{databricks.yml} provides a Declarative Automation Bundle path for a Databricks App with workspace SSO. The intended workflow is to run local contract checks, validate the manifest, deploy managed resources, invoke the durable endpoint, run the offline evaluation suite, and inspect Unity Catalog trace and usage tables. Agent Bricks documentation describes \texttt{agentbricks dev} as the local manifest-driven runtime and \texttt{agentbricks deploy} as the resource provisioning and rollout path \cite{agentbricks}.
+
+The web application is deliberately usable without credentials. In demo mode, it provides deterministic incident, runbook, trace, and challenge scenarios. When \texttt{DATANIC\_AGENT\_URL} is configured server-side, its Next.js route proxies requests to the durable agent without exposing a token through a public browser environment variable.
+
+\section{Risks and Future Work}
+The highest risk is evidence inflation: a realistic demonstration can be mistaken for a measured production result. Datanic therefore labels synthetic telemetry and demo responses, records local test scope, and keeps managed-service claims conditional. Other risks include document parsing errors, stale indexes, incomplete ACL tests, judge bias, prompt injection beyond simple patterns, tool idempotency failures, and cost growth under fallback routing.
+
+The next evidence milestones are: (1) deploy to a Unity Catalog-enabled development workspace; (2) retain a complete parse-and-retrieval artifact for every synthetic runbook; (3) validate OBO allow and deny cases with two principals; (4) run and register the twenty-five-case MLflow evaluation; (5) measure p50/p95 latency, failure rate, token usage, and fallback behavior; and (6) execute failure injection for MCP errors, rate limits, and durable-runtime restart recovery.
+
+\balance
+\section{Conclusion}
+Datanic demonstrates an evidence-aware architecture for lakehouse operations: citable retrieval, least-privilege specialist scopes, typed safety checks, durable runtime interfaces, and unified evaluation and tracing. The local prototype is complete enough to test its contracts and inspect its design, while its paper preserves a strict boundary around unmeasured platform behavior. The next phase is not to add broader claims, but to produce workspace-backed artifacts that can support them.
+
+\begin{thebibliography}{00}
+\bibitem{parse} Databricks, ``\texttt{ai\_parse\_document} function,'' Databricks SQL Language Manual, accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document}
+\bibitem{search} Databricks, ``Create AI Search endpoints and indexes,'' accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/vector-search/create-vector-search}
+\bibitem{lakebase} Databricks, ``Lakebase Postgres,'' accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/oltp/}
+\bibitem{mcp} Databricks, ``Databricks-provided MCPs,'' accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/agents/mcp-tools/built-in-mcp-services}
+\bibitem{agentbricks} Databricks, ``Agent Bricks CLI,'' \textit{databricks-ai-bridge}, accessed Dec. 14, 2026. [Online]. Available: \url{https://github.com/databricks/databricks-ai-bridge/tree/main/integrations/agentbricks}
+\bibitem{tracing} Databricks, ``MLflow Tracing Integrations,'' accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/mlflow3/genai/tracing/integrations/}
+\bibitem{evaluation} Databricks, ``Evaluate and improve,'' MLflow 3 GenAI, accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor}
+\bibitem{usage} Databricks, ``Track model usage,'' accessed Dec. 14, 2026. [Online]. Available: \url{https://docs.databricks.com/aws/en/ai-gateway/usage-tracking}
+\bibitem{repo} A. Singh, ``Datanic source, tests, deployment manifests, and development history,'' local project repository, Dec. 2026.
+\end{thebibliography}
+
+\end{document}

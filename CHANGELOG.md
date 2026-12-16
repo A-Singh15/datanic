@@ -2,6 +2,17 @@
 
 This is a retrospective product timeline reconstructed from the repository's current architecture and phase boundaries. It is documentation, not a claim about historical Git commit dates; the Git log remains the authoritative record of repository activity.
 
+The concise commit-style version of this timeline is available in [`docs/DEVELOPMENT_HISTORY.md`](docs/DEVELOPMENT_HISTORY.md).
+
+## December 14, 2026 — Research paper and portfolio integration
+
+- Added a cited IEEE research paper grounded in the implemented Datanic repository.
+- Added a protected image-based paper reader to the portfolio Paper page without a download control.
+- Linked the project return action to `https://aarons.vercel.app/`.
+- Expanded the Demo Lab to 12 operational, safety, retrieval, governance, and resilience scenarios.
+- Expanded the credential-free contract suite to 23 passing checks and the research evaluation set to 25 cases.
+- Kept the full operations Demo inside the same Datanic portfolio shell so navigation and visual identity remain stable.
+
 ## December 13, 2026 — Interface patch
 
 - Added the one-page Streamlit command center.
